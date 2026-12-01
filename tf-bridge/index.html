@@ -236,7 +236,7 @@
     <main>
       <header>
         <h1>TrueForm ブリッジ</h1>
-        <p class="lead">Bluetooth（BLE）で JoyHub TrueForm の振動を直接操作するページです。PCもIntiface Centralも使わず、iPhoneからそのまま繋ぎます。<br>版：BLE直接版（2026-12-01）— ゆっくり・深谷版 改訂2＋新パターン8種（イキ波／愛撫風／喘ぎ風／奥突き風／寸止め地獄／抜き挿し風／事後挿入／ドキドキ鼓動）の全45パターン。パターンや動きはPC版と同一で、接続方式だけがBLE直接接続になっています。</p>
+        <p class="lead">Bluetooth（BLE）で JoyHub TrueForm の振動を直接操作するページです。PCもIntiface Centralも使わず、iPhoneからそのまま繋ぎます。<br>版：BLE直接版・自動再接続つき（2026-12-01）— 画面を離れて切断されても、戻ると自動で繋ぎ直して再生を再開します。ゆっくり・深谷版 改訂2＋新パターン8種（イキ波／愛撫風／喘ぎ風／奥突き風／寸止め地獄／抜き挿し風／事後挿入／ドキドキ鼓動）の全45パターン。パターンや動きはPC版と同一で、接続方式だけがBLE直接接続になっています。</p>
       </header>
 
       <section class="panel" aria-label="使い方">
@@ -421,6 +421,10 @@
         var writeErrorShown = false; // 書き込みエラーを表示済みか
         var keepaliveEnabled = true; // キープアライブ（約2秒ごとの再送）
         var keepaliveTimer = null;
+        var autoReconnectWanted = false; // 自動再接続の希望（手動切断で解除）
+        var resumeState = null;      // 切断前の再生状態（パターン／コース／スライダー）
+        var reconnectTimer = null;   // 自動再接続の予約タイマー
+        var reconnectAttempts = 0;   // 自動再接続の試行回数
 
         var capValue = 100;          // 安全上限（初期選択 100%）
         var currentOutput = 0;       // 実際に送っている出力 0..100（ランプ後）
@@ -1515,23 +1519,8 @@
           }).then(function (service) {
             return service.getCharacteristic(BLE_CHAR_UUID);
           }).then(function (ch) {
-            bleChar = ch;
-            bleConnected = true;
-            bleConnecting = false;
-            lastSentByte = -1;
-            pendingByte = null;
-            writeFailStreak = 0;
-            writeErrorShown = false;
-            btnConnect.disabled = false;
-            btnConnect.textContent = "切断";
-            btnConnect.classList.add("connected");
-            setStatus("接続中：" + deviceName + "（振動の操作ができます）", "on");
-            // 接続直後は停止パケットを送って安全側に倒す
-            writeStopPacket();
-            startTick();
-            startKeepalive();
-            refreshControls();
-            renderOutput();
+            autoReconnectWanted = true;
+            onBleReady(ch);
           }).catch(function (err) {
             bleConnecting = false;
             btnConnect.disabled = false;
@@ -1549,12 +1538,101 @@
           });
         }
 
+        // GATT接続が使える状態になった時の共通セットアップ（初回接続・自動再接続 共通）
+        function onBleReady(ch) {
+          bleChar = ch;
+          bleConnected = true;
+          bleConnecting = false;
+          lastSentByte = -1;
+          pendingByte = null;
+          writeFailStreak = 0;
+          writeErrorShown = false;
+          btnConnect.disabled = false;
+          btnConnect.textContent = "切断";
+          btnConnect.classList.add("connected");
+          setStatus("接続中：" + deviceName + "（振動の操作ができます）", "on");
+          // 接続直後は停止パケットを送って安全側に倒す
+          writeStopPacket();
+          startTick();
+          startKeepalive();
+          refreshControls();
+          renderOutput();
+        }
+
+        // ---- 自動再接続 ----
+        // 画面を離れて切断されても、戻ってきたら選び直さずに繋ぎ直し、
+        // 切断前に再生していたパターン／コースを再開する。
+        function scheduleReconnect() {
+          if (!autoReconnectWanted || !bleDevice || bleConnected || bleConnecting) return;
+          if (document.hidden) return;
+          if (reconnectTimer !== null) return;
+          reconnectAttempts = 0;
+          reconnectTimer = setTimeout(attemptReconnect, 600);
+        }
+        function attemptReconnect() {
+          reconnectTimer = null;
+          if (!autoReconnectWanted || !bleDevice || bleConnected || bleConnecting || document.hidden) return;
+          bleConnecting = true;
+          reconnectAttempts++;
+          setStatus("再接続しています…（" + reconnectAttempts + "回目）", "busy");
+          bleDevice.gatt.connect().then(function (server) {
+            return server.getPrimaryService(BLE_SERVICE_UUID);
+          }).then(function (service) {
+            return service.getCharacteristic(BLE_CHAR_UUID);
+          }).then(function (ch) {
+            bleConnecting = false;
+            onBleReady(ch);
+            restoreResumeState();
+          }).catch(function () {
+            bleConnecting = false;
+            if (reconnectAttempts < 3 && !document.hidden) {
+              reconnectTimer = setTimeout(attemptReconnect, 1500);
+            } else if (!document.hidden) {
+              setStatus("自動で再接続できませんでした。「接続」を押すと選び直せます。", "err");
+            }
+          });
+        }
+        function restoreResumeState() {
+          if (!resumeState) return;
+          var rs = resumeState;
+          resumeState = null;
+          slider.value = rs.slider;
+          var pats = patternGroup.querySelectorAll("button");
+          var j;
+          if (rs.course && COURSES[rs.course]) {
+            activeCourse = rs.course;
+            courseStepIndex = Math.min(rs.step, COURSES[rs.course].steps.length - 1);
+            courseStepStart = Date.now();
+            var step = COURSES[rs.course].steps[courseStepIndex];
+            activePattern = step.pattern;
+            patternStart = Date.now();
+            var crs = courseGroup.querySelectorAll("button");
+            for (var i = 0; i < crs.length; i++) crs[i].classList.toggle("selected", crs[i].getAttribute("data-course") === rs.course);
+            for (j = 0; j < pats.length; j++) pats[j].classList.toggle("selected", pats[j].getAttribute("data-pattern") === step.pattern);
+            renderCourse();
+          } else if (rs.pattern) {
+            activePattern = rs.pattern;
+            patternStart = Date.now();
+            for (j = 0; j < pats.length; j++) pats[j].classList.toggle("selected", pats[j].getAttribute("data-pattern") === rs.pattern);
+          }
+          if (activePattern || activeCourse) {
+            setStatus("再接続しました：" + deviceName + "（再生を再開しました）", "on");
+          }
+          renderOutput();
+        }
+
         // GATT切断時（手動切断・圏外・電源オフ共通）の後片付け
         function onBleDisconnected() {
+          // 自動再接続が有効なら、戻ってきた時に再生を再開できるよう状態を控える
+          if (autoReconnectWanted && (activePattern || activeCourse || (parseInt(slider.value, 10) || 0) > 0)) {
+            resumeState = { pattern: activePattern, course: activeCourse, step: courseStepIndex, slider: slider.value };
+          } else {
+            resumeState = null;
+          }
           bleConnected = false;
           bleConnecting = false;
           bleChar = null;
-          deviceName = "";
+          if (!autoReconnectWanted) deviceName = "";
           lastSentByte = -1;
           pendingByte = null;
           writeBusy = false;
@@ -1572,11 +1650,14 @@
           btnConnect.disabled = false;
           if (lastError) {
             setStatus("切断されました（最後のエラー: " + lastError + "）", "err");
+          } else if (autoReconnectWanted) {
+            setStatus("切断されました。この画面に戻ると自動で再接続します。", "");
           } else {
             setStatus("切断されました。再接続するまで操作はできません。", "");
           }
           refreshControls();
           renderOutput();
+          scheduleReconnect();
         }
 
         function disconnect() {
@@ -1593,6 +1674,9 @@
         btnConnect.addEventListener("click", function () {
           if (bleConnected || bleConnecting) {
             lastError = "";
+            autoReconnectWanted = false;
+            resumeState = null;
+            if (reconnectTimer !== null) { clearTimeout(reconnectTimer); reconnectTimer = null; }
             disconnect();
           } else {
             lastError = "";
@@ -1710,7 +1794,12 @@
           if (document.hidden && bleConnected) {
             lastError = "";
             disconnect();
+          } else if (!document.hidden) {
+            scheduleReconnect();
           }
+        });
+        window.addEventListener("focus", function () {
+          scheduleReconnect();
         });
         // ページを離れる時も、可能なら停止パケットを試す
         window.addEventListener("pagehide", function () {
