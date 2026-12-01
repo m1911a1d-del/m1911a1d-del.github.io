@@ -1,0 +1,1729 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>TrueForm ブリッジ</title>
+    <style>
+      :root {
+        --bg: #17141a;
+        --panel: #221e27;
+        --panel-2: #2a2531;
+        --line: #3a3345;
+        --text: #f3eef2;
+        --muted: #b8aebc;
+        --accent: #ff7d9c;
+        --accent-strong: #ff5c84;
+        --accent-ink: #2a0f18;
+        --danger: #e5322d;
+        --danger-dark: #b91f1a;
+        --ok: #4ade80;
+        --warn: #fbbf24;
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, sans-serif;
+        line-height: 1.6;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding: 20px 16px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      h1 {
+        font-size: 1.35rem;
+        margin: 4px 0 0;
+        letter-spacing: 0.02em;
+      }
+      .lead { color: var(--muted); font-size: 0.95rem; margin: 4px 0 0; }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px;
+      }
+      .panel h2 {
+        font-size: 0.95rem;
+        margin: 0 0 10px;
+        color: var(--muted);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      /* 手順 */
+      .steps { margin: 0; padding: 0; list-style: none; counter-reset: step; display: flex; flex-direction: column; gap: 8px; }
+      .steps li {
+        counter-increment: step;
+        display: flex; gap: 12px; align-items: flex-start;
+        font-size: 0.98rem;
+      }
+      .steps li::before {
+        content: counter(step);
+        flex: 0 0 auto;
+        width: 28px; height: 28px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-weight: 800;
+        display: flex; align-items: center; justify-content: center;
+        margin-top: 2px;
+      }
+      .steps strong { color: var(--text); }
+
+      /* 接続 */
+      .connect-row { display: flex; gap: 10px; flex-wrap: wrap; }
+      .connect-row input {
+        flex: 1 1 220px;
+        min-height: 52px;
+        font-size: 1rem;
+        padding: 10px 14px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        color: var(--text);
+      }
+      button {
+        font-family: inherit;
+        cursor: pointer;
+        border: 1px solid var(--line);
+        background: var(--panel-2);
+        color: var(--text);
+        border-radius: 10px;
+        min-height: 48px;
+        font-size: 1rem;
+        padding: 10px 16px;
+      }
+      button:disabled { opacity: 0.38; cursor: not-allowed; }
+      #btn-connect {
+        flex: 0 0 auto;
+        min-width: 120px;
+        min-height: 52px;
+        font-weight: 800;
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      #btn-connect.connected {
+        background: var(--panel-2);
+        border-color: var(--line);
+        color: var(--text);
+      }
+
+      #status-line {
+        margin-top: 12px;
+        font-size: 0.98rem;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 14px;
+        min-height: 48px;
+        display: flex; align-items: center; gap: 10px;
+        word-break: break-word;
+      }
+      .dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; background: #6b6472; }
+      .dot.on { background: var(--ok); }
+      .dot.busy { background: var(--warn); }
+      .dot.err { background: var(--danger); }
+
+      /* 出力表示 */
+      .output-wrap { text-align: center; padding: 8px 0 2px; }
+      #output-value {
+        font-size: 5rem;
+        font-weight: 800;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+      #output-value .unit { font-size: 2rem; color: var(--muted); font-weight: 700; }
+      .output-sub { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+      .meter {
+        margin-top: 14px;
+        height: 16px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        overflow: hidden;
+        position: relative;
+      }
+      .meter-fill {
+        height: 100%;
+        width: 0%;
+        background: var(--accent-strong);
+        transition: width 0.1s linear;
+      }
+      .meter-cap {
+        position: absolute; top: -2px; bottom: -2px;
+        width: 3px; background: var(--warn);
+        left: 100%;
+      }
+
+      /* スライダー */
+      input[type="range"] {
+        width: 100%;
+        min-height: 56px;
+        accent-color: var(--accent-strong);
+        cursor: pointer;
+      }
+      input[type="range"]:disabled { cursor: not-allowed; }
+      .slider-marks { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.85rem; margin-top: -6px; }
+
+      /* ボタン群 */
+      .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+      .btn-group button { flex: 1 1 0; min-height: 56px; font-weight: 700; font-size: 1.05rem; }
+      .btn-group button.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      #btn-eco.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+      #timer-status { text-align: left; margin-top: 10px; font-size: 0.95rem; }
+      #course-status { text-align: left; margin-top: 10px; font-size: 0.95rem; }
+      .course-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+      .course-grid button { min-height: 64px; font-weight: 700; font-size: 1.05rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+      .course-grid button small { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+      .course-grid button.selected { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .course-grid button.selected small { color: var(--accent-ink); opacity: 0.75; }
+      .pattern-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .pattern-grid button { min-height: 64px; font-weight: 700; font-size: 1.05rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+      .pattern-grid button small { font-weight: 400; color: var(--muted); font-size: 0.78rem; }
+      .pattern-grid button.selected small { color: var(--accent-ink); opacity: 0.75; }
+      .pattern-grid button.selected {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      /* 停止ボタン */
+      #btn-stop {
+        width: 100%;
+        min-height: 84px;
+        font-size: 1.5rem;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        background: var(--danger);
+        border: 2px solid var(--danger-dark);
+        color: #fff;
+        border-radius: var(--radius);
+      }
+      #btn-stop:active { background: var(--danger-dark); }
+
+      .note { color: var(--muted); font-size: 0.88rem; }
+      .note p { margin: 0 0 6px; }
+      .note p:last-child { margin-bottom: 0; }
+
+      @media (max-width: 420px) {
+        #output-value { font-size: 4rem; }
+        .pattern-grid { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>TrueForm ブリッジ</h1>
+        <p class="lead">Bluetooth（BLE）で JoyHub TrueForm の振動を直接操作するページです。PCもIntiface Centralも使わず、iPhoneからそのまま繋ぎます。<br>版：BLE直接版（2026-12-01）— ゆっくり・深谷版 改訂2＋新パターン8種（イキ波／愛撫風／喘ぎ風／奥突き風／寸止め地獄／抜き挿し風／事後挿入／ドキドキ鼓動）の全45パターン。パターンや動きはPC版と同一で、接続方式だけがBLE直接接続になっています。</p>
+      </header>
+
+      <section class="panel" aria-label="使い方">
+        <h2>つなぎ方</h2>
+        <ol class="steps">
+          <li><span>このページを <strong>Bluefy</strong>（Web Bluetooth対応ブラウザ）で開く（通常のSafari／Chromeでは接続機能が使えません）</span></li>
+          <li><span><strong>JOYHUB アプリは完全に閉じて</strong>おく（Bluetoothは1対1接続のため、アプリが掴んでいると繋がりません）</span></li>
+          <li><span><strong>TrueForm の電源を入れて</strong>から、このページの<strong>「接続」ボタン</strong>を押し、一覧から <strong>J-TrueForm</strong> を選ぶ</span></li>
+        </ol>
+      </section>
+
+      <section class="panel" aria-label="接続">
+        <h2>Bluetooth接続</h2>
+        <div class="connect-row">
+          <button id="btn-connect" type="button">接続</button>
+        </div>
+        <label style="display:block;margin-top:10px;">
+          <input id="keepalive-toggle" type="checkbox" checked />
+          キープアライブ（約2秒ごとに現在の出力を再送して、接続と振動を維持します）
+        </label>
+        <div id="status-line" role="status"><span class="dot" id="status-dot"></span><span id="status-text">未接続です。TrueForm の電源を入れてから「接続」を押してください。</span></div>
+      </section>
+
+      <section class="panel" aria-label="振動の操作">
+        <h2>振動</h2>
+        <div class="output-wrap">
+          <div id="output-value">0<span class="unit">%</span></div>
+          <div class="output-sub" id="output-sub">現在の出力（上限の範囲内で動きます）</div>
+          <div class="meter" aria-hidden="true">
+            <div class="meter-fill" id="meter-fill"></div>
+            <div class="meter-cap" id="meter-cap"></div>
+          </div>
+        </div>
+
+        <label for="slider-intensity" style="display:block;margin-top:18px;font-weight:700;">強さ</label>
+        <input id="slider-intensity" type="range" min="0" max="100" step="1" value="0" disabled />
+        <div class="slider-marks"><span>0%</span><span>50%</span><span>100%</span></div>
+
+        <h2 style="margin-top:20px;">安全上限（これ以上は出ません）</h2>
+        <div class="btn-group" id="cap-group" role="group" aria-label="安全上限">
+          <button type="button" data-cap="30" disabled>30%</button>
+          <button type="button" data-cap="50" disabled>50%</button>
+          <button type="button" data-cap="100" class="selected" disabled>100%</button>
+        </div>
+
+        <h2 style="margin-top:20px;">パターン（押すと自動で動きます）</h2>
+        <div id="pattern-group">
+          <div class="pattern-grid">
+            <button type="button" data-pattern="constant" disabled>一定<small>同じ強さでずっと</small></button>
+            <button type="button" data-pattern="wave" disabled>波<small>ゆっくり強く・弱く</small></button>
+            <button type="button" data-pattern="pulse" disabled>パルス<small>オン・オフの繰り返し</small></button>
+            <button type="button" data-pattern="stairs" disabled>階段<small>少しずつ上がって戻る</small></button>
+            <button type="button" data-pattern="heartbeat" disabled>鼓動<small>ドクン・ドクンの二拍子</small></button>
+            <button type="button" data-pattern="random" disabled>気まぐれ<small>予測できない揺れ方</small></button>
+          </div>
+          <h2 style="margin-top:20px;">プレイ風パターン</h2>
+          <div class="pattern-grid">
+            <button type="button" data-pattern="stroke" disabled>手コキ風<small>しごくような上下のリズム</small></button>
+            <button type="button" data-pattern="inside" disabled>膣内風<small>奥までゆっくりピストン</small></button>
+            <button type="button" data-pattern="fella" disabled>フェラ風<small>吸うリズム＋舌のうねり</small></button>
+            <button type="button" data-pattern="paizuri" disabled>パイズリ風<small>包むような上下＋頂点でギュッと締め</small></button>
+            <button type="button" data-pattern="anal" disabled>アナル風<small>すごくゆっくり、少しずつ深く</small></button>
+            <button type="button" data-pattern="riding" disabled>騎乗位<small>底で押し込む腰のリズム、だんだん速く</small></button>
+            <button type="button" data-pattern="vacuum" disabled>バキュームフェラ<small>強く吸い上げてキープ、時々ゴクン</small></button>
+            <button type="button" data-pattern="tease" disabled>寸止め<small>頂点の直前で止める繰り返し</small></button>
+            <button type="button" data-pattern="nyuju" disabled>授乳手コキ風<small>甘くゆっくり、包み込む弱めの動き</small></button>
+            <button type="button" data-pattern="kouhai" disabled>後背位風<small>速く激しい反復＋時々掴む一押し</small></button>
+            <button type="button" data-pattern="seijoui" disabled>正常位風<small>中テンポのピストン、最後に深い一押し</small></button>
+            <button type="button" data-pattern="jirashi" disabled>焦らし風<small>低めでくすぶり続け、たまに小さく跳ねる</small></button>
+            <button type="button" data-pattern="oiuchi" disabled>追い打ち風<small>ピークの後も休ませない繰り返しの波</small></button>
+            <button type="button" data-pattern="sumata" disabled>素股風<small>滑るうねり＋細かい摩擦の震え</small></button>
+            <button type="button" data-pattern="omakase" disabled>おまかせ<small>パターンが自動で切り替わる</small></button>
+            <button type="button" data-pattern="finale" disabled>フィナーレ<small>段階的に全開へ→余韻で下降</small></button>
+            <button type="button" data-pattern="jump" disabled>ジャンプ<small>静かな保持から一気に跳ね上がる</small></button>
+            <button type="button" data-pattern="fireworks" disabled>花火<small>連続バーストと長いポーズ</small></button>
+            <button type="button" data-pattern="quake" disabled>地震<small>震える基底と時々大きな揺れ</small></button>
+            <button type="button" data-pattern="climaxpulse" disabled>絶頂パルス<small>間隔が伸びていく12発の脈動</small></button>
+            <button type="button" data-pattern="heartsync" disabled>心拍シンク<small>心拍が60→110bpmへ加速する鼓動</small></button>
+            <button type="button" data-pattern="tide" disabled>潮汐<small>24秒の大波、満ちては引く</small></button>
+            <button type="button" data-pattern="chacha" disabled>チャチャ<small>短・短・長の3連リズム</small></button>
+            <button type="button" data-pattern="turbo" disabled>ターボ<small>構えてから一気に最大バースト</small></button>
+          </div>
+          <h2 style="margin-top:20px;">もっとパターン（穏やか・持続・追加）</h2>
+          <div class="pattern-grid">
+            <button type="button" data-pattern="soine" disabled>添い寝風<small>呼吸に合わせた超ゆっくり・超優しい波</small></button>
+            <button type="button" data-pattern="kiss" disabled>キス風<small>甘くて小さい、柔らかい愛情の波</small></button>
+            <button type="button" data-pattern="slowsex" disabled>スローセックス風<small>とてもゆっくり深い長いピストン</small></button>
+            <button type="button" data-pattern="peak" disabled>絶頂持続風<small>ピーク付近を下がらず維持し続ける</small></button>
+            <button type="button" data-pattern="rotor" disabled>ローター風<small>細かい高速の震えを中〜高ベースに</small></button>
+            <button type="button" data-pattern="bothhands" disabled>両手手コキ風<small>交互にアクセントが来る二重リズム</small></button>
+            <button type="button" data-pattern="massage" disabled>マッサージ風<small>指圧みたいな押し揉み、回復用</small></button>
+            <button type="button" data-pattern="swell" disabled>イキ波<small>大きな波の群れが来ては引く</small></button>
+            <button type="button" data-pattern="drift" disabled>愛撫風<small>予測できない滑らかな漂い</small></button>
+            <button type="button" data-pattern="breath" disabled>喘ぎ風<small>ゆっくりした呼吸に同調する波</small></button>
+            <button type="button" data-pattern="hills" disabled>奥突き風<small>高さの違う丘を登って降りる</small></button>
+            <button type="button" data-pattern="edging" disabled>寸止め地獄<small>登っては完全休息、3段の寸止め</small></button>
+            <button type="button" data-pattern="interval" disabled>抜き挿し風<small>1分動いて30秒休む、慣れ防止</small></button>
+            <button type="button" data-pattern="afterglow" disabled>事後挿入<small>高さから2分かけて静かに消える</small></button>
+            <button type="button" data-pattern="hrvbeat" disabled>ドキドキ鼓動<small>呼吸で間隔が揺れる鼓動</small></button>
+          </div>
+        </div>
+
+        <h2 style="margin-top:20px;">コース運転（順番に自動で流れます）</h2>
+        <div class="course-grid" id="course-group">
+          <button type="button" data-course="tsumugi" disabled>つむぎコース<small>焦らし風 2分 → 手コキ風 2分 → 騎乗位 2分 → フィナーレ 1分半</small></button>
+          <button type="button" data-course="amaama" disabled>甘々コース<small>キス風 1分半 → 授乳手コキ風 2分 → 添い寝風 2分</small></button>
+          <button type="button" data-course="hageshime" disabled>激しめコース<small>後背位風 1分半 → 追い打ち風 1分半 → 絶頂持続風 1分半 → フィナーレ 1分半</small></button>
+        </div>
+        <div class="output-sub" id="course-status">コースは未選択です。ボタンを押すと最初のステップから始まります</div>
+
+        <h2 style="margin-top:20px;">タイマー運転（時間が来たら自動で止まります）</h2>
+        <div class="btn-group" id="timer-group" role="group" aria-label="タイマー">
+          <button type="button" data-timer="0" class="selected" disabled>なし</button>
+          <button type="button" data-timer="3" disabled>3分</button>
+          <button type="button" data-timer="5" disabled>5分</button>
+          <button type="button" data-timer="10" disabled>10分</button>
+        </div>
+        <div class="output-sub" id="timer-status">タイマーは未設定です</div>
+
+        <h2 style="margin-top:20px;">省電力モード（電池に優しい運転）</h2>
+        <button type="button" id="btn-eco" disabled style="width:100%;min-height:56px;font-weight:700;font-size:1.05rem;">省電力モード：オフ</button>
+        <p class="note" style="margin-top:8px;">オンにすると実効上限が50%までに下がり、出力の変化もゆっくりになります。安全上限の設定より強くなることはありません。</p>
+      </section>
+
+      <button id="btn-stop" type="button" disabled>■ 全部止める</button>
+
+      <section class="panel note" aria-label="実機特性に合わせた設計">
+        <p>・実機のモーター特性に合わせた設計：振動力は回転数の2乗で効くため、パターンには0.65乗の知覚補正をかけ、体感の強弱が均等になるようにしています。</p>
+        <p>・モーターが止まってしまう低さ（始動電圧未満）には谷を置かず、回し続ける谷は18〜22％（強いパターンは25〜30％）に置いています。低出力では周波数も下がるので、谷は「深く重い震え」として感じられます。</p>
+        <p>・止めること自体が演出の箇所（寸止め・パルスのオフ・気まぐれのポーズなど）だけ0％を使い、再開の瞬間は短く強めに出して再始動を確実にしています。パルスや打撃の要素は、短すぎると潰れてしまうため300ms以上を確保しています。</p>
+        <p>・第2弾の見直し：フェラ風は吸引のうねり（4.5秒周期）の上に舌の小刻みな揺れ（約2.5Hz）を重ねた2層構造にし、パイズリ風は3秒周期に締めて、40秒周期のマクロ変調の対象にも加えました。</p>
+        <p>・焦らし風は土台が約4分かけて35％から55％近くまで這い上がり、不規則な間隔で上限近くまで一瞬跳ねて即座に戻るマイクロ寸止めを入れています。両手手コキ風は片手0.7秒・全周期1.4秒で、実測の動きの速さに合わせました。</p>
+        <p>・階段は1段5秒の滞留で35→50→65→82→100％と上がり（各段差は知覚の弁別閾以上）、最上段の後は谷まで落ちて再上昇します。気まぐれは1.5〜4秒の不規則なステップ変化にし、約30〜45秒ごとに1.5秒の完全停止を挟みます。</p>
+        <p>・絶頂持続風は高止まりのまま、持続レベル自体が85〜98％の範囲を約20秒周期でゆっくり呼吸します。おまかせは区間長を6〜14秒の不規則にし、約3回の切り替えごとに2秒の谷ポーズ（20％）を挟みます。</p>
+        <p>・第3弾の追加（他メーカー研究からの転用）：チャチャは We-Vibe の Cha-cha 型で、「短・短・長」の3連リズム（0.35秒／0.35秒／0.7秒のオンと20％の谷を2.5秒で繰り返し、組ごとに強さがわずかに揺れます）。おまかせの巡回にも入っています。</p>
+        <p>・第4弾の追加（2026-12-01、全45パターン）：イキ波は大きな波の群れが約2分かけて来ては引くビート構造、愛撫風は周期の読めない滑らかな漂い（1/fゆらぎの近似）、喘ぎ風は約5.5回/分の共鳴呼吸に合わせた吸う・止める・吐くの波、奥突き風は高さと滞在の違う丘を登っては降りて谷で休む繰り返しです。寸止め地獄は登頂と完全停止の休息（0％）を3段繰り返す長尺の寸止め、抜き挿し風は1分動いて30秒完全に休む「慣れ防止」の型（休むと感覚が戻るため、再開は低く始まります）、事後挿入は仕上げ後に約2分かけて静かに消えていくクールダウン専用、ドキドキ鼓動は呼吸に合わせて拍の間隔が揺れる鼓動です。イキ波／愛撫風／奥突き風／ドキドキ鼓動はおまかせの巡回にも入っています。</p>
+        <p>・ターボは Hot Octopuss Turbo／Kiiroo Finisher 型の即時最大バーストで、28％で1.2秒構えてから100％へ一気に跳び、バーストは2.5秒→3秒→3.5秒と回ごとに伸びていきます。仕上げ専用のため、おまかせの対象には入れていません。</p>
+        <p>・出力は急に飛ばず、少しずつ滑らかに変わります（ランプ処理）。</p>
+        <p>・接続が切れたら出力表示は 0 に戻り、再接続するまで操作できません。</p>
+        <p>・このページを閉じるときも、停止命令を送ってから切断します。</p>
+        <p>・つながらない時は、TrueForm の電源が入っているか、JOYHUB アプリが完全に閉じているか、iPhone の Bluetooth がオンかを確認してください。このページは Bluefy で開く必要があります（Safari／Chrome では「接続」が機能しません）。</p>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var btnConnect = document.getElementById("btn-connect");
+        var keepaliveToggle = document.getElementById("keepalive-toggle");
+        var statusText = document.getElementById("status-text");
+        var statusDot = document.getElementById("status-dot");
+        var outputValue = document.getElementById("output-value");
+        var outputSub = document.getElementById("output-sub");
+        var meterFill = document.getElementById("meter-fill");
+        var meterCap = document.getElementById("meter-cap");
+        var slider = document.getElementById("slider-intensity");
+        var capGroup = document.getElementById("cap-group");
+        var patternGroup = document.getElementById("pattern-group");
+        var timerGroup = document.getElementById("timer-group");
+        var timerStatus = document.getElementById("timer-status");
+        var courseGroup = document.getElementById("course-group");
+        var courseStatus = document.getElementById("course-status");
+        var btnEco = document.getElementById("btn-eco");
+        var btnStop = document.getElementById("btn-stop");
+
+        // ---- BLE（Web Bluetooth）トランスポート ----
+        // JoyHub TrueForm の BLE 仕様（Buttplug 公開ソースで確認済み）：
+        // アドバタイズ名 J-TrueForm／サービス 0xFFA0／書き込み 0xFFA1／
+        // 振動パケット 7バイト [A0 03 強度0-255 00 00 00 AA]、初期化コマンド不要。
+        var BLE_SERVICE_UUID = "0000ffa0-0000-1000-8000-00805f9b34fb";
+        var BLE_CHAR_UUID = "0000ffa1-0000-1000-8000-00805f9b34fb";
+        var bleDevice = null;        // 接続中の BluetoothDevice
+        var bleChar = null;          // 書き込みキャラクタリスティック
+        var bleConnected = false;    // GATT接続＋書き込み準備完了
+        var bleConnecting = false;   // 接続処理中
+        var deviceName = "";
+        var lastSentByte = -1;       // 最後に書き込みを開始した強度バイト（0..255）。未送信は -1
+        var writeBusy = false;       // 書き込み実行中（多重書き込み防止）
+        var pendingByte = null;      // 書き込み中に来た次の強度バイト
+        var writeFailStreak = 0;     // 書き込み失敗の連続回数
+        var writeErrorShown = false; // 書き込みエラーを表示済みか
+        var keepaliveEnabled = true; // キープアライブ（約2秒ごとの再送）
+        var keepaliveTimer = null;
+
+        var capValue = 100;          // 安全上限（初期選択 100%）
+        var currentOutput = 0;       // 実際に送っている出力 0..100（ランプ後）
+        var lastSent = -1;           // 最後に送った 0..1 値
+        var activePattern = null;    // "constant" | "wave" | "pulse" | "stairs" | null
+        var patternStart = 0;
+        var tickTimer = null;
+        var lastError = "";
+        var ecoMode = false;         // 省電力モード
+        var timerMinutes = 0;        // タイマー設定（分）。0=なし
+        var timerEndsAt = null;      // カウントダウン中の終了時刻（ms）。未開始は null
+        var activeCourse = null;     // 実行中コースのキー
+        var courseStepIndex = 0;     // 現在のステップ番号
+        var courseStepStart = 0;     // 現在のステップ開始時刻（ms）
+
+        function setStatus(text, mode) {
+          statusText.textContent = text;
+          statusDot.className = "dot" + (mode ? " " + mode : "");
+        }
+        function showError(msg) {
+          lastError = msg;
+          setStatus("エラー: " + msg, "err");
+        }
+
+        function controlsEnabled() {
+          return !!(bleConnected && bleChar);
+        }
+        function refreshControls() {
+          var en = controlsEnabled();
+          slider.disabled = !en;
+          btnStop.disabled = !en;
+          var caps = capGroup.querySelectorAll("button");
+          for (var i = 0; i < caps.length; i++) caps[i].disabled = !en;
+          var pats = patternGroup.querySelectorAll("button");
+          for (var j = 0; j < pats.length; j++) pats[j].disabled = !en;
+          var tms = timerGroup.querySelectorAll("button");
+          for (var k = 0; k < tms.length; k++) tms[k].disabled = !en;
+          var crs = courseGroup.querySelectorAll("button");
+          for (var m = 0; m < crs.length; m++) crs[m].disabled = !en;
+          btnEco.disabled = !en;
+        }
+
+        // 実効上限：安全上限と省電力モード（50%）のうち小さい方
+        function effectiveCap() {
+          return ecoMode ? Math.min(capValue, 50) : capValue;
+        }
+
+        function renderOutput() {
+          var v = Math.round(currentOutput);
+          outputValue.innerHTML = v + '<span class="unit">%</span>';
+          meterFill.style.width = v + "%";
+          meterCap.style.left = "calc(" + effectiveCap() + "% - 1px)";
+          outputSub.textContent = "上限 " + effectiveCap() + "%" +
+            (ecoMode && capValue > 50 ? "（省電力で制限中）" : "") +
+            " ／ スライダー " + slider.value + "%" +
+            (activePattern ? " ／ パターン実行中" : "");
+        }
+
+        // 強度バイト（0..255）の振動パケットを書き込む。
+        // 第一選択は writeValueWithoutResponse、無い／失敗する環境では writeValue に落とす。
+        // 書き込み中に新しい値が来たら、完了後に最新値だけを書き込む（値は変化した時だけ送る）。
+        function writeByte(byteVal, force) {
+          if (!bleChar || !bleConnected) return;
+          var b = Math.max(0, Math.min(255, byteVal | 0));
+          if (!force && b === lastSentByte) return;
+          if (writeBusy) { pendingByte = b; return; }
+          writeBusy = true;
+          lastSentByte = b;
+          var pkt = new Uint8Array([0xA0, 0x03, b, 0x00, 0x00, 0x00, 0xAA]);
+          var p;
+          try {
+            if (typeof bleChar.writeValueWithoutResponse === "function") {
+              p = bleChar.writeValueWithoutResponse(pkt);
+            } else {
+              p = bleChar.writeValue(pkt);
+            }
+          } catch (e) {
+            p = Promise.reject(e);
+          }
+          Promise.resolve(p).then(function () {
+            writeBusy = false;
+            writeFailStreak = 0;
+            writeErrorShown = false;
+            flushPending();
+          }, function () {
+            // WithoutResponse が通らない環境向けに、通常書き込みでもう一度試す
+            var retry;
+            try { retry = bleChar.writeValue(pkt); } catch (e2) { retry = Promise.reject(e2); }
+            Promise.resolve(retry).then(function () {
+              writeBusy = false;
+              writeFailStreak = 0;
+              writeErrorShown = false;
+              flushPending();
+            }, function () {
+              writeBusy = false;
+              writeFailStreak++;
+              if (writeFailStreak >= 3 && !writeErrorShown && bleConnected) {
+                writeErrorShown = true;
+                showError("機器への書き込みに失敗しています。接続が不安定かもしれません。");
+              }
+              flushPending();
+            });
+          });
+        }
+        function flushPending() {
+          if (pendingByte !== null) {
+            var b = pendingByte;
+            pendingByte = null;
+            writeByte(b, true);
+          }
+        }
+        // 停止パケット（強度0）を、重複抑制を無視して確実に送る
+        function writeStopPacket() {
+          writeByte(0, true);
+        }
+        function sendScalar(value01) {
+          if (!bleConnected || !bleChar) return;
+          var v = Math.max(0, Math.min(1, value01));
+          lastSent = v;
+          writeByte(Math.round(v * 255), false);
+        }
+        function sendStopAll() {
+          writeStopPacket();
+        }
+        function sendStopDevice() {
+          writeStopPacket();
+        }
+
+        // ---- パターンの波形 ----
+        function lerp(a, b, x) { return a + (b - a) * x; }
+        function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+
+        // ピストン系マクロ休止：22500ms周期で 20000ms 通常／20000–22500ms は谷（形状値 lo）で休止。
+        // riding の加速時計・kouhai の掴み判定より優先して上書きする
+        var PISTON_REST = { stroke: true, seijoui: true, kouhai: true, riding: true };
+        var PISTON_LO = { stroke: 0.35, seijoui: 0.45, kouhai: 0.55, riding: 0.45 };
+        function pistonRestValue(name, t, base) {
+          if (!PISTON_REST[name]) return null;
+          if ((t % 22500) >= 20000) return base * PISTON_LO[name];
+          return null;
+        }
+        // 決定的ハッシュ（0..1）：Math.random を使わず区間番号から不規則値を生成する
+        function hash01(n) {
+          var x = Math.imul((n + 1) | 0, 2654435761) >>> 0;
+          x ^= x >>> 15;
+          x = Math.imul(x, 2246822519) >>> 0;
+          x ^= x >>> 13;
+          return (x >>> 0) / 4294967296;
+        }
+
+        // name の波形で、開始から t ミリ秒時点の目標値（0..base）を返す
+        function shapeFor(name, t, base) {
+          var rest = pistonRestValue(name, t, base);
+          if (rest !== null) return rest;
+          switch (name) {
+            case "constant":
+              return base;
+            case "wave": {
+              // 6秒周期で 0 → base → 0。谷は平らに保ち（s<0.05を0に丸める）、
+              // 深め処理でフロア20%へ確実に着地させる（滑らかに0へ触れて止まらないように）
+              var s = 0.5 - 0.5 * Math.cos((t % 6000) / 6000 * Math.PI * 2);
+              if (s < 0.05) s = 0;
+              return base * s;
+            }
+            case "pulse": {
+              // 1秒周期、オン 500ms / オフ 500ms
+              return (t % 1000) < 500 ? base : 0;
+            }
+            case "stairs": {
+              // 階段（第2弾）：各段の滞留を約5sにそろえ、段レベルを絶対出力
+              // 35→50→65→82→100%（各段差が知覚弁別閾15%以上）にする。最上段の滞留後は
+              // 谷（フロア）まで落ちて再上昇する30秒巡回（フロア含め6区間×5s）。
+              // 下の raw 値は知覚補正0.65を逆算し、補正後の絶対出力が目標段レベルに
+              // なるよう決めた値（フロア区間は raw=lo で補正後フロア22%に着地する）。
+              var stepVals = [0.20, 0.251, 0.365, 0.520, 0.734, 1.00];
+              var step = Math.floor((t % 30000) / 5000); // 0..5（0=フロア）
+              return base * stepVals[step];
+            }
+            case "heartbeat": {
+              // 鼓動：周期920msの実心拍2連打。0–250ms ピーク／250–430ms 谷／430–650ms 第2打（0.70）／650–920ms 谷で休止
+              var thb = t % 920;
+              var hb;
+              if (thb < 250) hb = 1.0;
+              else if (thb < 430) hb = 0.12;
+              else if (thb < 650) hb = 0.70;
+              else hb = 0.12;
+              return base * hb;
+            }
+            case "random": {
+              // 気まぐれ（第2弾）：値の変更間隔を1.5〜4sの不規則（決定的ハッシュ、
+              // Math.randomは使わない）にし、区間内は値を保持するステップ型。
+              // 約30〜45sごとに1.5sの0%ポーズ（意図的停止）を入れ、ポーズ明けは
+              // 再始動キックで立ち上げる（INTENTIONAL_ZERO／KICK_PATTERNS 対象）。
+              var curR = 0;
+              var workAccR = 0;
+              var nextPauseR = 30000 + hash01(11) * 15000;
+              var nR = 0;
+              while (true) {
+                if (workAccR >= nextPauseR) {
+                  if (t < curR + 1500) return 0;
+                  curR += 1500;
+                  workAccR = 0;
+                  nextPauseR = 30000 + hash01(1000 + nR) * 15000;
+                  nR++;
+                  continue;
+                }
+                var lenR = 1500 + hash01(nR * 3 + 1) * 2500;
+                // ポーズ開始点で区間を打ち切ることで、ポーズ間隔が 30〜45s の
+                // 範囲から区間長ぶんはみ出さないようにする
+                var effR = Math.min(lenR, nextPauseR - workAccR);
+                if (t < curR + effR) {
+                  return base * (0.15 + 0.85 * hash01(nR * 7 + 5));
+                }
+                curR += effR;
+                workAccR += effR;
+                nR++;
+              }
+            }
+            case "stroke": {
+              // 手コキ風：800ms周期。上げは速く強く、頂点で少し緩め、下げて根元で休む（位相比は維持）
+              var p = (t % 800) / 800;
+              var sh;
+              if (p < 0.30) sh = lerp(0.35, 1, p / 0.30);
+              else if (p < 0.50) sh = lerp(1, 0.82, (p - 0.30) / 0.20);
+              else if (p < 0.80) sh = lerp(0.82, 0.40, (p - 0.50) / 0.30);
+              else sh = lerp(0.40, 0.35, (p - 0.80) / 0.20);
+              return base * sh;
+            }
+            case "inside": {
+              // 膣内風：1.4秒周期のピストン。深さの伸びは頂点側だけにかけ、谷（0.30）は終始固定する
+              // （谷ごと持ち上がると後半の谷がフロア帯を外れてしまうため）
+              var pi = (t % 1400) / 1400;
+              var depth = 0.8 + 0.2 * Math.min(1, t / 45000);
+              var si;
+              if (pi < 0.38) si = lerp(0.30, 1, pi / 0.38);
+              else if (pi < 0.52) si = 1;
+              else if (pi < 0.82) si = lerp(1, 0.35, (pi - 0.52) / 0.30);
+              else if (pi < 0.88) si = lerp(0.35, 0.30, (pi - 0.82) / 0.06);
+              else si = 0.30; // 谷に約168msの滞留区間（送信位相がずれても谷がフロアへ着地するように）
+              return base * (0.30 + (si - 0.30) * depth);
+            }
+            case "fella": {
+              // フェラ風（第2弾・2層構造）：遅い吸引のうねり（4.5秒周期：吸い上げ→
+              // 高めで保持→離す→谷で休む）の上に、舌の小刻みな揺れ（約2.5Hz＝周期
+              // 約400ms・深さ±10%程度の連続変調。連続変調は要素250msルールの例外）
+              // を重ねる。舌の揺れは高さに応じて弱める（谷では消える）ことで、
+              // 谷が確実にフロア20%へ着地する。
+              var pf = (t % 4500) / 4500;
+              var sf2;
+              if (pf < 0.35) { var ef = pf / 0.35; sf2 = lerp(0.23, 0.97, ef * ef * (3 - 2 * ef)); }
+              else if (pf < 0.55) sf2 = 0.97;
+              else if (pf < 0.85) sf2 = lerp(0.97, 0.23, (pf - 0.55) / 0.30);
+              else sf2 = 0.23;
+              var tongue = 0.10 * Math.sin(t / 400 * Math.PI * 2) * clamp01((sf2 - 0.23) / 0.74);
+              return base * clamp01(sf2 + tongue);
+            }
+            case "paizuri": {
+              // パイズリ風（第2弾）：3.0秒周期（包み込むストロークとして意図的に
+              // ピストン帯より遅い）。包み込むようにゆっくり上がり、頂点でギュッと
+              // 二度締めて、ゆっくり離れる。最短の締め要素も300msを確保した。
+              // SUSTAIN_SWELL（40秒周期・マクロ変調±15%）の対象にも追加した。
+              var pp = (t % 3000) / 3000;
+              var spz;
+              if (pp < 0.36) { var ez = pp / 0.36; spz = lerp(0.30, 0.88, ez * ez * (3 - 2 * ez)); }
+              else if (pp < 0.48) spz = lerp(0.88, 1, (pp - 0.36) / 0.12);
+              else if (pp < 0.58) spz = lerp(1, 0.90, (pp - 0.48) / 0.10);
+              else if (pp < 0.68) spz = lerp(0.90, 1, (pp - 0.58) / 0.10);
+              else if (pp < 0.88) spz = lerp(1, 0.35, (pp - 0.68) / 0.20);
+              else spz = lerp(0.35, 0.30, (pp - 0.88) / 0.12);
+              return base * clamp01(spz + 0.03 * Math.sin(t / 180 * Math.PI * 2));
+            }
+            case "vacuum": {
+              // バキュームフェラ：じわっと強く吸い上げ→高めで短くキープ→スッと離す（2.8秒周期）
+              // ベースは強め（0.55）を維持。約14秒に1回、嚥下のような単発の強いパルスを挟む
+              var gt = t % 14000;
+              if (gt >= 9000 && gt < 9500) return base;
+              var pv = (t % 3200) / 3200; // 周期3.2秒：離す要素も300ms以上を確保
+              var sv;
+              if (pv < 0.50) { var e = pv / 0.50; sv = lerp(0.55, 0.95, e * e * (3 - 2 * e)); }
+              else if (pv < 0.65) sv = 0.95;
+              else if (pv < 0.75) sv = lerp(0.95, 0.55, (pv - 0.65) / 0.10);
+              else sv = 0.55 + 0.04 * Math.sin(t / 280 * Math.PI * 2);
+              return base * sv;
+            }
+            case "anal": {
+              // アナル風：6.5秒周期のゆっくりした膨らみ。90秒かけて少しずつ深く。
+              // 深さの伸びは頂点側だけにかけ、谷（0.30）は終始固定する（膣内風と同じ理由）
+              var swell = 0.5 - 0.5 * Math.cos((t % 6500) / 6500 * Math.PI * 2);
+              var esc = 0.55 + 0.45 * Math.min(1, t / 90000);
+              return base * (0.30 + 0.70 * swell * esc);
+            }
+            case "riding": {
+              // 騎乗位：周期が60秒かけて 1.1秒→0.7秒 へだんだん速くなる腰の動き（60秒以降は0.7秒一定）。
+              // 底でグッと押し込み、5周期に1回は一番下で強くキープする
+              var k = 400 / 60000;
+              var cyc;
+              if (t < 60000) {
+                cyc = Math.log(1100 / (1100 - k * t)) / k;
+              } else {
+                cyc = Math.log(1100 / 700) / k + (t - 60000) / 700;
+              }
+              var pr = cyc - Math.floor(cyc);
+              var holdCycle = (Math.floor(cyc) % 5) === 4;
+              var sr;
+              if (holdCycle && pr < 0.35) sr = 1; // 一番下で強いキープ
+              else if (holdCycle && pr < 0.55) sr = lerp(1, 0.5, (pr - 0.35) / 0.20);
+              else if (pr < 0.18) sr = lerp(1, 0.85, pr / 0.18); // 底の押し込み
+              else if (pr < 0.55) sr = lerp(0.85, 0.45, (pr - 0.18) / 0.37); // 腰が上がる
+              else if (pr < 0.80) sr = lerp(0.45, 0.55, (pr - 0.55) / 0.25); // 低くうねるグラインド
+              else sr = lerp(0.55, 1, (pr - 0.80) / 0.20); // 次の押し込みへ沈む
+              return base * sr;
+            }
+            case "tease": {
+              // 寸止め：24秒周期。頂点までゆっくり上がり、寸前で少し保ってから解放する
+              var pt = (t % 24000) / 24000;
+              var st;
+              if (pt < 0.78) st = 0.25 + 0.75 * Math.pow(pt / 0.78, 1.6);
+              else if (pt < 0.84) st = 1;
+              else if (pt < 0.90) st = Math.log(1 + (Math.E - 1) * (1 - (pt - 0.84) / 0.06)); // 解放エッジ：1→0の対数減衰
+              else st = 0; // 意図的な停止：止めること自体が演出なので0を使う（再開時はキックで再始動を確実にする）
+              return base * st;
+            }
+            case "nyuju": {
+              // 授乳手コキ風：低い一定の包み込むベースに、優しいストロークを重ねる。全体に弱め・穏やか（2.4秒周期）
+              var pn2 = (t % 2400) / 2400;
+              var strokeN = 0.5 - 0.5 * Math.cos(pn2 * Math.PI * 2);
+              return base * (0.38 + 0.27 * strokeN);
+            }
+            case "kouhai": {
+              // 後背位風：620ms周期の強い反復。約7秒に1回、掴むような強い一押し（0.7秒キープ）を挟む
+              var gk = t % 7000;
+              if (gk >= 5200 && gk < 5900) return base;
+              var pk2 = (t % 620) / 620;
+              var sk2;
+              if (pk2 < 0.35) sk2 = lerp(0.55, 1, pk2 / 0.35);
+              else if (pk2 < 0.65) sk2 = 1;
+              else sk2 = lerp(1, 0.55, (pk2 - 0.65) / 0.35);
+              return base * sk2;
+            }
+            case "seijoui": {
+              // 正常位風：720ms周期のピストン。各周期の最後に深い一押し
+              var ps2 = (t % 720) / 720;
+              var ss2;
+              if (ps2 < 0.40) ss2 = lerp(0.45, 0.90, ps2 / 0.40);
+              else if (ps2 < 0.65) ss2 = lerp(0.90, 0.50, (ps2 - 0.40) / 0.25);
+              else if (ps2 < 0.85) ss2 = lerp(0.50, 1, (ps2 - 0.65) / 0.20);
+              else ss2 = 1;
+              return base * ss2;
+            }
+            case "jirashi": {
+              // 焦らし風（第2弾）：時間とともに土台が這い上がる構造。土台の中心
+              // （滞留レベル）は開始時 約35%（絶対出力）→ 約240秒で 約53〜55%
+              // 相当まで漸増し、その後は維持する（下の中心値は知覚補正0.65を
+              // 逆算した raw 値）。約5.2秒ごとに谷へ沈むため、谷は従来通り
+              // 20%前後を維持する。さらに不規則間隔（約7〜16秒、決定的ハッシュ）で、
+              // パターン上限近くまで一瞬（約0.4〜0.6s）跳ねて即座に土台へ落ちる
+              // 小さなスパイク（寸止めのマイクロサイクル）を入れる。
+              var centerJ2 = lerp(0.346, 0.538, Math.min(1, t / 240000));
+              var dipJ = Math.pow(0.5 + 0.5 * Math.cos((t % 5200) / 5200 * Math.PI * 2), 0.35);
+              var smolder = 0.27 + (centerJ2 - 0.27) * dipJ;
+              var startS = 0;
+              var nS = 0;
+              while (true) {
+                var intS = 7000 + hash01(nS * 7 + 3) * 9000;
+                var durS = 400 + hash01(nS * 13 + 5) * 200;
+                if (t >= startS + intS && t < startS + intS + durS) { smolder = 0.55; break; }
+                if (t < startS + intS) break;
+                startS += intS + durS;
+                nS++;
+              }
+              return base * clamp01(smolder);
+            }
+            case "oiuchi": {
+              // 追い打ち風（第2弾）：高止まりの土台（谷30%）は維持しつつ、ピーク
+              // 反復間隔を約0.9sに締めた（900ms基準の反復＋±0.1s級のジッター、
+              // 決定的ハッシュ）。休ませない
+              var startO = 0;
+              var nO = 0;
+              var lenO = 900 + (hash01(nO * 3 + 7) - 0.5) * 200;
+              while (t >= startO + lenO) {
+                startO += lenO;
+                nO++;
+                lenO = 900 + (hash01(nO * 3 + 7) - 0.5) * 200;
+              }
+              var po2 = (t - startO) / lenO;
+              var so2;
+              if (po2 < 0.10) so2 = 0.78; // 谷の滞留（土台30%へ確実に着地させる）
+              else if (po2 < 0.35) so2 = lerp(0.78, 1, (po2 - 0.10) / 0.25);
+              else if (po2 < 0.50) so2 = 1;
+              else so2 = lerp(1, 0.78, (po2 - 0.50) / 0.50);
+              return base * so2;
+            }
+            case "sumata": {
+              // 素股風：2.1秒周期で表面を滑るような中くらいのうねり＋細かい摩擦の微振動
+              // 谷は約300ms平らに保ち、摩擦は密着の強い所（slide大）でのみ効かせる。
+              // 谷で摩擦が残ると谷が持ち上がり、知覚補正の急勾配で跳ねてしまうため
+              var slide = 0.5 - 0.5 * Math.cos((t % 2100) / 2100 * Math.PI * 2);
+              if (slide < 0.05) slide = 0;
+              var fric = 0.06 * Math.sin(t / 90 * Math.PI * 2) * slide;
+              return base * clamp01(0.45 + 0.35 * slide + fric);
+            }
+            case "soine": {
+              // 添い寝風：4.5秒周期の呼吸に合わせた超ゆっくり・超優しい波。全体にかなり弱め
+              var breath = 0.5 - 0.5 * Math.cos((t % 4500) / 4500 * Math.PI * 2);
+              return base * (0.16 + 0.14 * breath);
+            }
+            case "kiss": {
+              // キス風：低めで柔らかく小さくうねる。刺激ではなく愛情表現
+              var kw = 0.32 + 0.08 * Math.sin(t / 1400 * Math.PI * 2) + 0.05 * Math.sin(t / 530 * Math.PI * 2 + 1.1);
+              return base * clamp01(kw);
+            }
+            case "slowsex": {
+              // スローセックス風：2.4秒周期。膣内風よりさらに遅く・深く、頂点で長く留まる
+              var psl = (t % 2400) / 2400;
+              var ssl;
+              if (psl < 0.45) ssl = lerp(0.25, 1, psl / 0.45);
+              else if (psl < 0.65) ssl = 1;
+              else if (psl < 0.90) ssl = lerp(1, 0.30, (psl - 0.65) / 0.25);
+              else ssl = lerp(0.30, 0.25, (psl - 0.90) / 0.10);
+              return base * ssl;
+            }
+            case "peak": {
+              // 絶頂持続風（第2弾）：高止まりのidentityは壊さない（谷は作らない）。
+              // 持続レベル自体を約20秒周期で絶対出力85↔98%の範囲でゆっくり呼吸
+              // させ、その上に細かい揺らぎを残す（98%を超えないようクランプ）。
+              // 下の raw 値は知覚補正0.65を逆算したもので、補正後の絶対出力が
+              // 呼吸範囲（85〜98%）になるようにしている。
+              var brP = 0.915 + 0.065 * Math.sin(t / 20000 * Math.PI * 2);
+              var wigP = 0.005 * Math.sin(t / 700 * Math.PI * 2) + 0.003 * Math.sin(t / 230 * Math.PI * 2 + 0.7);
+              var outP = Math.max(0.85, Math.min(0.98, brP + wigP));
+              return base * Math.pow(outP, 1 / 0.65);
+            }
+            case "rotor": {
+              // ローター風：中〜高ベースに細かい高速の震えを常時重ねる
+              var rt = 0.70 + 0.10 * Math.sin(t / 31) + 0.06 * Math.sin(t / 17 + 2.0);
+              return base * clamp01(rt);
+            }
+            case "bothhands": {
+              // 両手手コキ風（第2弾）：全周期1.4秒。左右交互のアクセントが片手あたり
+              // 約0.7sごとに来る二重リズム（片手の往復がヒト実測帯1.3〜1.8Hzに一致）。
+              // 後半のストロークの方が少し強い
+              var pbh = (t % 1400) / 1400;
+              var sbh;
+              // 各ストロークの初めに谷の滞留を置き、谷20%へ確実に着地させる
+              if (pbh < 0.50) {
+                var qa = pbh / 0.50;
+                if (qa < 0.15) sbh = 0.35;
+                else if (qa < 0.55) sbh = lerp(0.35, 0.88, (qa - 0.15) / 0.40);
+                else sbh = lerp(0.88, 0.40, (qa - 0.55) / 0.45);
+              } else {
+                var qb = (pbh - 0.50) / 0.50;
+                if (qb < 0.15) sbh = 0.40;
+                else if (qb < 0.55) sbh = lerp(0.40, 1, (qb - 0.15) / 0.40);
+                else sbh = lerp(1, 0.35, (qb - 0.55) / 0.45);
+              }
+              return base * sbh;
+            }
+            case "massage": {
+              // マッサージ風：3.8秒周期の指圧。押してキープ（小さく揉む）→離す→休む、穏やか
+              var pms = (t % 3800) / 3800;
+              var sms;
+              if (pms < 0.30) sms = lerp(0.25, 0.75, pms / 0.30);
+              else if (pms < 0.60) sms = 0.75 + 0.05 * Math.sin(t / 300 * Math.PI * 2);
+              else if (pms < 0.80) sms = lerp(0.75, 0.25, (pms - 0.60) / 0.20);
+              else sms = 0.25;
+              return base * sms;
+            }
+            case "finale": {
+              // フィナーレ：75秒周期。60秒かけて段階的に全開へ→少し保って→余韻で下降
+              var tf = t % 75000;
+              var sf;
+              if (tf < 60000) {
+                var f = tf / 60000;
+                sf = clamp01(0.30 + 0.70 * f + 0.08 * Math.sin(tf / 3200 * Math.PI * 2) * f);
+              } else if (tf < 68000) {
+                sf = 1;
+              } else {
+                // 余韻下降は対数減衰寄り：序盤は緩やかに落ち、終盤に 0.15 へ収束する
+                var fx = (tf - 68000) / 7000;
+                sf = 0.15 + 0.85 * Math.log(1 + (Math.E - 1) * (1 - fx));
+              }
+              return base * sf;
+            }
+            // ---- 新規6種：出力%空間で直接設計（戻り値は base に対する割合。deepenPattern は補正なしで通す） ----
+            case "jump": {
+              // ジャンプ：保持45%と跳躍800msの繰り返し。保持時間は回数 n で変動し、到達出力は 92/100/85% を巡回
+              var peaksJ = [0.92, 1.00, 0.85];
+              var startJ = 0;
+              var nJ = 0;
+              while (true) {
+                var holdJ = 1200 + ((nJ * 733) % 1100);
+                if (t < startJ + holdJ) return base * 0.45;
+                if (t < startJ + holdJ + 800) return base * peaksJ[nJ % 3];
+                startJ += holdJ + 800;
+                nJ++;
+              }
+            }
+            case "fireworks": {
+              // 花火：300ms ON／250ms OFF のバースト（発数 4,5,4,5…、強さは初発60%→最終発100%へ均等上昇）
+              // の後に 0% で 2200ms のポーズ（意図的停止）
+              var startF = 0;
+              var bF = 0;
+              while (true) {
+                var countF = 4 + (bF % 2);
+                var burstF = countF * 300 + (countF - 1) * 250;
+                if (t < startF + burstF) {
+                  var eF = t - startF;
+                  var jF = Math.floor(eF / 550);
+                  var inF = eF - jF * 550;
+                  if (inF >= 300) return 0;
+                  var strF = countF > 1 ? 0.60 + 0.40 * (jF / (countF - 1)) : 1.0;
+                  return base * strF;
+                }
+                if (t < startF + burstF + 2200) return 0;
+                startF += burstF + 2200;
+                bF++;
+              }
+            }
+            case "quake": {
+              // 地震：基底55%＋区間ごとの決定的ジッター±20%（区間長250–350ms）。約7秒ごとに800msだけ95%の大きな揺れ
+              if ((t % 7000) < 800) return base * 0.95;
+              var startQ = 0;
+              var nQ = 0;
+              while (true) {
+                var lenQ = 250 + ((nQ * 37) % 101);
+                if (t < startQ + lenQ) break;
+                startQ += lenQ;
+                nQ++;
+              }
+              return base * (0.55 + (hash01(nQ) * 0.40 - 0.20));
+            }
+            case "climaxpulse": {
+              // 絶頂パルス：間隔が 600ms から +100ms ずつ伸びる12発。発射幅は間隔の55%、発射間は0%（意図的停止）、
+              // 列の後は谷20%で4000ms休止（列周期 17035ms）。強さのピークは7・8発目
+              var startsC = [0, 600, 1300, 2100, 3000, 4000, 5100, 6300, 7600, 9000, 10500, 12100];
+              var strengthsC = [0.50, 0.60, 0.70, 0.80, 0.90, 0.95, 1.00, 1.00, 0.85, 0.70, 0.55, 0.40];
+              var tcC = t % 17035;
+              if (tcC >= 13035) return base * 0.20;
+              for (var kC = 0; kC < 12; kC++) {
+                var widthC = (600 + 100 * kC) * 0.55;
+                if (tcC >= startsC[kC] && tcC < startsC[kC] + widthC) return base * strengthsC[kC];
+              }
+              return 0;
+            }
+            case "heartsync": {
+              // 心拍シンク：鼓動と同じ2連打。bpm は 60→110 へ180秒で線形加速し以後110を維持。
+              // 位相は bpm の時間積分（拍数）で進める。ピーク強さは bpm 連動で 70%→95%、谷は20%
+              var secH = t / 1000;
+              var bpmH = secH < 180 ? 60 + (50 / 180) * secH : 110;
+              var beatsH;
+              if (secH < 180) beatsH = secH + (50 / 21600) * secH * secH;
+              else beatsH = 255 + 110 * (secH - 180) / 60;
+              var phH = beatsH - Math.floor(beatsH);
+              var peakH = 0.70 + 0.25 * ((bpmH - 60) / 50);
+              if (phH < 0.27) return base * peakH;
+              if (phH < 0.47) return base * 0.20;
+              if (phH < 0.71) return base * peakH * 0.70;
+              return base * 0.20;
+            }
+            case "tide": {
+              // 潮汐：周期24000ms。0–10s は20%→88%へ余弦イーズ上昇／10–12s は88%保持／12–24s は対数減衰で下降
+              var tcT = t % 24000;
+              if (tcT < 10000) {
+                var easeT = 0.5 - 0.5 * Math.cos(Math.PI * tcT / 10000);
+                return base * (0.20 + 0.68 * easeT);
+              }
+              if (tcT < 12000) return base * 0.88;
+              var xT = (tcT - 12000) / 12000;
+              return base * (0.20 + 0.68 * Math.log(1 + (Math.E - 1) * (1 - xT)));
+            }
+            // ---- 第3弾追加2種：他メーカー研究からの転用型。同じく出力%空間で直接設計 ----
+            case "chacha": {
+              // チャチャ（We-Vibe Cha-cha 型）：ダンスの「短・短・長」3連リズム。1組2500ms。
+              // 0–350ms ON／350–600ms 谷20%／600–950ms ON／950–1200ms 谷20%／
+              // 1200–1900ms ON（長め0.7s）／1900–2500ms 谷20%（0.6s休み）。
+              // 組ごとに ON レベルへ決定的ハッシュで ±5% 級の変調を加える
+              // （短パルス 75–85%／長パルス 90–100% にクランプ）。谷は常に20%固定、0%は出さない。
+              var grpC = Math.floor(t / 2500);
+              var ltC = t - grpC * 2500;
+              var modC = (hash01(grpC * 31 + 7) - 0.5) * 0.10;
+              var shortC = Math.max(0.75, Math.min(0.85, 0.80 + modC));
+              var longC = Math.max(0.90, Math.min(1.00, 0.95 + modC));
+              if (ltC < 350) return base * shortC;
+              if (ltC < 600) return base * 0.20;
+              if (ltC < 950) return base * shortC;
+              if (ltC < 1200) return base * 0.20;
+              if (ltC < 1900) return base * longC;
+              return base * 0.20;
+            }
+            case "turbo": {
+              // ターボ（Hot Octopuss Turbo／Kiiroo Finisher 型）：即時最大バースト。
+              // 谷28%で1200ms構える → 1ティックで100%へ跳ぶ → バースト保持 → 谷28%へ落とす。
+              // バースト長は回ごとに 2.5s → 3.0s → 3.5s と伸びて頭打ちし、以降は
+              // 1200ms構え＋3.5sバーストの周期4700msで定常運転する。0%は出さない。
+              if (t < 1200) return base * 0.28;
+              if (t < 3700) return base;
+              if (t < 4900) return base * 0.28;
+              if (t < 7900) return base;
+              if (t < 9100) return base * 0.28;
+              if (t < 12600) return base;
+              var ltB = (t - 12600) % 4700;
+              return ltB < 1200 ? base * 0.28 : base;
+            }
+            // ---- 第4弾追加8種（2026-12-01）：遅い変化・滞在時間・深い谷の思想で設計 ----
+            // 注意：patternTarget で t は 0.35 倍されているため、以下の周期は実時間で約2.86倍になる。
+            // 各パターンの設計値は実時間換算をコメントに併記した。
+            case "swell": {
+              // うねり：速い波（shape 9秒＝実約26秒）に遅い包絡（shape 39秒＝実約111秒）を
+              // 掛けたビート構造。大きな波の群れ（包絡1周期に約4波）が来ては静まる。
+              // 包絡の底は 0.12 まで落とし、群と群の間に確実な静けさを作る。
+              var envW = 0.12 + 0.88 * Math.pow(0.5 - 0.5 * Math.cos((t % 39000) / 39000 * Math.PI * 2), 1.2);
+              var wavW = 0.5 - 0.5 * Math.cos((t % 9000) / 9000 * Math.PI * 2);
+              return base * envW * (0.15 + 0.85 * wavW);
+            }
+            case "drift": {
+              // ゆらぎ：1/f ゆらぎの近似。非整数比の周期（shape 7s/11.3s/19.1s/30.7s＝
+              // 実約20s/32s/55s/88s）の正弦波を、低周波ほど大きな重みで重ねる。
+              // 周期の読めない滑らかな漂いで、ステップ型の気まぐれとは別物。
+              var dr1 = Math.sin(t / 7000 * Math.PI * 2);
+              var dr2 = Math.sin(t / 11300 * Math.PI * 2 + 1.7);
+              var dr3 = Math.sin(t / 19100 * Math.PI * 2 + 4.1);
+              var dr4 = Math.sin(t / 30700 * Math.PI * 2 + 2.3);
+              var drSum = (dr1 + 0.62 * dr2 + 0.40 * dr3 + 0.26 * dr4) / 2.28; // -1..1
+              return base * (0.50 + 0.42 * drSum);
+            }
+            case "breath": {
+              // 深呼吸：共鳴呼吸（約5.5回/分）に合わせた呼吸波形。shape周期3800ms＝
+              // 実約10.9秒。吸う40%（滑らかな上昇）→頂点で10%保持→吐く50%
+              // （ゆっくり下降）。6呼吸に1回は「ため息」として頂点を高くする。
+              var cycB = 3800;
+              var idxB = Math.floor(t / cycB);
+              var phB = (t % cycB) / cycB;
+              var topB = (idxB % 6) === 5 ? 1.00 : 0.82;
+              var sB;
+              if (phB < 0.40) { var eB = phB / 0.40; sB = lerp(0.12, topB, eB * eB * (3 - 2 * eB)); }
+              else if (phB < 0.50) sB = topB;
+              else { var xB = (phB - 0.50) / 0.50; sB = lerp(topB, 0.12, xB * xB * (3 - 2 * xB)); }
+              return base * sB;
+            }
+            case "hills": {
+              // 丘陵：台形の丘の連なり。上り・下り各 shape 2500ms（実約7秒）、
+              // 頂点滞在 3000〜6000ms、谷滞在 2000〜4500ms、高さ 0.55〜1.0 を
+              // 決定的ハッシュで丘ごとに変える。谷は raw 0 → フロア3%へ着地する。
+              var curH = 0;
+              var nH = 0;
+              while (true) {
+                var topH = 3000 + hash01(nH * 7 + 41) * 3000;
+                var restH = 2000 + hash01(nH * 13 + 43) * 2500;
+                var hgtH = 0.55 + 0.45 * hash01(nH * 17 + 47);
+                if (t < curH + 2500) { var uh = (t - curH) / 2500; return base * hgtH * (uh * uh * (3 - 2 * uh)); }
+                if (t < curH + 2500 + topH) return base * hgtH;
+                if (t < curH + 5000 + topH) { var dh = (t - curH - 2500 - topH) / 2500; return base * hgtH * (1 - (dh * dh * (3 - 2 * dh))); }
+                if (t < curH + 5000 + topH + restH) return 0;
+                curH += 5000 + topH + restH;
+                nH++;
+              }
+            }
+            case "edging": {
+              // エッジング：長尺の寸止め。shape周期66000ms（実約189秒）。
+              // 登頂（14000ms＝実約40秒）→保持→完全停止の休息（0%、実約24秒）を
+              // 3段繰り返し、頂点は 0.80→0.90→1.00 と高くなる。最終段の後は
+              // 対数減衰で解放する。休息は意図的停止（INTENTIONAL_ZERO／KICK 対象）。
+              var tcE = t % 66000;
+              var sE;
+              if (tcE < 14000) { var ue = tcE / 14000; sE = 0.80 * Math.pow(ue, 1.5); }
+              else if (tcE < 16000) sE = 0.80;
+              else if (tcE < 24500) sE = 0;
+              else if (tcE < 38500) { var ue2 = (tcE - 24500) / 14000; sE = 0.90 * Math.pow(ue2, 1.5); }
+              else if (tcE < 40500) sE = 0.90;
+              else if (tcE < 49000) sE = 0;
+              else if (tcE < 61000) { var ue3 = (tcE - 49000) / 12000; sE = Math.pow(ue3, 1.5); }
+              else if (tcE < 64500) sE = 1;
+              else { var xe = (tcE - 64500) / 1500; sE = 0.15 + 0.85 * Math.log(1 + (Math.E - 1) * (1 - xe)); }
+              return base * sE;
+            }
+            case "interval": {
+              // インターバル：「ブロック＋休息」型。shape周期31500ms（実90秒）＝
+              // 刺激ブロック 21000ms（実60秒）＋完全休息 10500ms（実30秒、0%）。
+              // ブロック内は周期5250ms（実15秒）の余弦波で往復し、休息明けは
+              // 波の底から再開する。休息は意図的停止（INTENTIONAL_ZERO／KICK 対象）。
+              var tcI = t % 31500;
+              if (tcI >= 21000) return 0;
+              var wI = 0.5 - 0.5 * Math.cos((tcI % 5250) / 5250 * Math.PI * 2);
+              return base * (0.15 + 0.70 * wI);
+            }
+            case "afterglow": {
+              // 余韻：クールダウン専用。0.92 で 3000ms 保持した後、対数減衰で
+              // 39000ms（実約111秒）かけて raw ほぼ0まで静かに消え、以後はフロアに
+              // 留まり続ける（t をクランプするのでループで跳ね戻らない）。
+              // raw の終端を 0.002 まで下げているのは、0.65乗の知覚補正で
+              // 持ち上がる分を見越して、補正後の出力がフロア付近に収束させるため。
+              // 小さな揺らぎは高さに比例させ、消え際は完全に静かになる。
+              var taA = Math.min(t, 42000);
+              var sA;
+              if (taA < 3000) sA = 0.92;
+              else {
+                var xa = (taA - 3000) / 39000;
+                sA = 0.002 + 0.918 * Math.log(1 + (Math.E - 1) * (1 - xa));
+              }
+              return base * clamp01(sA * (1 + 0.02 * Math.sin(t / 900 * Math.PI * 2)));
+            }
+            case "hrvbeat": {
+              // ゆらぎ鼓動：鼓動の2連打に呼吸性洞性不整脈（RSA）を重ねる。
+              // bpm は呼吸（shape周期3850ms＝実約11秒、共鳴呼吸の帯域）に合わせて
+              // 64±7 で正弦変動し、位相は heartsync と同じく bpm の時間積分で進める。
+              var secV = t / 1000;
+              var beatsV = (64 * secV) / 60 + 7 * (3.85 / (Math.PI * 2 * 60)) * (1 - Math.cos(secV / 3.85 * Math.PI * 2));
+              var phV = beatsV - Math.floor(beatsV);
+              if (phV < 0.27) return base * 0.92;
+              if (phV < 0.47) return base * 0.12;
+              if (phV < 0.71) return base * 0.64;
+              return base * 0.12;
+            }
+          }
+          return base;
+        }
+
+        // おまかせ：穏やか系（添い寝風・キス風・マッサージ風・喘ぎ風）と長尺構造系（寸止め地獄／抜き挿し風／事後挿入）は除外し、新パターンのうち3種（ジャンプ／花火／地震）と第3弾のチャチャ、第4弾の4種（イキ波／愛撫風／奥突き風／ドキドキ鼓動）を加える（ターボは仕上げ専用のため対象外）
+        var OMAKASE_LIST = ["wave", "pulse", "stairs", "heartbeat", "stroke", "inside", "fella", "paizuri", "vacuum", "riding", "nyuju", "kouhai", "seijoui", "jirashi", "oiuchi", "sumata", "slowsex", "peak", "rotor", "bothhands", "jump", "fireworks", "quake", "chacha", "swell", "drift", "hills", "hrvbeat"];
+
+        // ---- コース運転 ----
+        var PATTERN_LABELS = {
+          constant: "一定", wave: "波", pulse: "パルス", stairs: "階段", heartbeat: "鼓動", random: "気まぐれ",
+          stroke: "手コキ風", inside: "膣内風", fella: "フェラ風", paizuri: "パイズリ風", anal: "アナル風",
+          riding: "騎乗位", vacuum: "バキュームフェラ", tease: "寸止め", nyuju: "授乳手コキ風", kouhai: "後背位風",
+          seijoui: "正常位風", jirashi: "焦らし風", oiuchi: "追い打ち風", sumata: "素股風", omakase: "おまかせ", finale: "フィナーレ",
+          soine: "添い寝風", kiss: "キス風", slowsex: "スローセックス風", peak: "絶頂持続風", rotor: "ローター風",
+          bothhands: "両手手コキ風", massage: "マッサージ風",
+          jump: "ジャンプ", fireworks: "花火", quake: "地震", climaxpulse: "絶頂パルス", heartsync: "心拍シンク", tide: "潮汐",
+          chacha: "チャチャ", turbo: "ターボ",
+          swell: "イキ波", drift: "愛撫風", breath: "喘ぎ風", hills: "奥突き風",
+          edging: "寸止め地獄", interval: "抜き挿し風", afterglow: "事後挿入", hrvbeat: "ドキドキ鼓動"
+        };
+        var COURSES = {
+          tsumugi: { label: "つむぎコース", steps: [
+            { pattern: "jirashi", sec: 120 }, { pattern: "stroke", sec: 120 },
+            { pattern: "riding", sec: 120 }, { pattern: "finale", sec: 90 }
+          ] },
+          amaama: { label: "甘々コース", steps: [
+            { pattern: "kiss", sec: 90 }, { pattern: "nyuju", sec: 120 }, { pattern: "soine", sec: 120 }
+          ] },
+          hageshime: { label: "激しめコース", steps: [
+            { pattern: "kouhai", sec: 90 }, { pattern: "oiuchi", sec: 90 },
+            { pattern: "peak", sec: 90 }, { pattern: "finale", sec: 90 }
+          ] }
+        };
+        function renderCourse() {
+          if (!activeCourse || !COURSES[activeCourse]) {
+            courseStatus.textContent = "コースは未選択です。ボタンを押すと最初のステップから始まります";
+            return;
+          }
+          var c = COURSES[activeCourse];
+          var step = c.steps[courseStepIndex];
+          if (!step) { courseStatus.textContent = c.label + "：終了しました"; return; }
+          var remain = Math.max(0, step.sec - Math.floor((Date.now() - courseStepStart) / 1000));
+          var m = Math.floor(remain / 60), s = remain % 60;
+          courseStatus.textContent = c.label + " 実行中：ステップ " + (courseStepIndex + 1) + "/" + c.steps.length +
+            "「" + (PATTERN_LABELS[step.pattern] || step.pattern) + "」（残り " + m + ":" + (s < 10 ? "0" : "") + s + "）";
+        }
+        function clearCourse() {
+          activeCourse = null;
+          courseStepIndex = 0;
+          var crs = courseGroup.querySelectorAll("button");
+          for (var i = 0; i < crs.length; i++) crs[i].classList.remove("selected");
+          renderCourse();
+        }
+        function checkCourse(now) {
+          if (!activeCourse || !COURSES[activeCourse]) return;
+          var c = COURSES[activeCourse];
+          var step = c.steps[courseStepIndex];
+          if (!step) return;
+          if (now - courseStepStart >= step.sec * 1000) {
+            courseStepIndex++;
+            if (courseStepIndex >= c.steps.length) {
+              var label = c.label;
+              clearCourse();
+              fullStop();
+              setStatus(label + "が終わったので、自動で全部止めました", "on");
+              return;
+            }
+            var next = c.steps[courseStepIndex];
+            activePattern = next.pattern;
+            patternStart = now;
+            courseStepStart = now;
+            // パターンボタン側の選択表示を現在のステップに合わせる
+            var pats = patternGroup.querySelectorAll("button");
+            for (var i = 0; i < pats.length; i++) {
+              pats[i].classList.toggle("selected", pats[i].getAttribute("data-pattern") === next.pattern);
+            }
+          }
+          renderCourse();
+        }
+
+        // ---- 実機特性に合わせた強弱設計（2026-11-29 調査反映） ----
+        // 根拠：この価格帯の単一振動モーターの一般特性（Precision Microdrives 技術資料の考え方）
+        //  ① 振動力は回転数の2乗に比例するので、低域はそのままでは体感が圧縮される
+        //     → 0.65乗の知覚補正で体感の強弱を均等にする（改訂1。v3で平方根から0.65乗へ変更）。
+        //  ② 始動電圧（デッドゾーン）があり、それ未満では止まる／再始動が不安定になる
+        //     → 「回し続ける谷」は 18〜22% 帯に置き、5〜15% の旧フロアは廃止（改訂2）。
+        //     止めること自体が演出の箇所（寸止めの止まり際、パルスのオフ等）だけ 0% を使い、
+        //     再開直後に約140msのキックを入れて再始動を確実にする。
+        //  ③ 立ち上がり・停止に数十msの遅れがあり、短いパルスは潰れる
+        //     → パルス・鼓動・打撃系の要素は原則300ms以上を確保（改訂3、各波形側で周期を調整済み）。
+        //  ④ 低出力では周波数も下がり「深く重い震え」になる → 谷はその質感として使う。
+        // 強い系の打撃間の谷は 25〜30% を維持。絶頂持続風（peak）は「下がらない」設計が
+        // 持ち味なので例外として高止まりを維持する。constant（一定）も補正の対象外。
+        // 全数監査（スライダー100・100ms刻み・300秒の数値シミュレーション）で帯を外れた
+        // 波（0落ち）／フェラ風（谷34.8%）／素股風（谷28.6%）と、深さ倍率で谷が持ち上がる
+        // 膣内風／アナル風は、波形側に谷の滞留区間を設ける・谷を固定する形で修正済み。
+        // v4改訂（2026-12-01、本人の実機フィードバックで v3 の改訂2を上書き）：
+        // 「数値の上げ下げが早すぎる」「谷は0%付近まで落としてよい」「強弱がしっかりしている方が気持ちよい」
+        // → 全パターンのフロアを 3% に統一（谷はほぼ0まで落ちる。デッドゾーンで止まりかけるのは本人の指定として許容）。
+        // あわせて tick のランプ上限を 20→6（/100ms）、波形の進行速度を 0.6 倍速にして上げ下げ自体を遅くした。
+        // 改訂2（同日）：「バイブが数値に追いつかず振動がほとんど変わらない」→ モーターの慣性で短い変動は
+        // 均されてしまうため、ランプ上限を 4（/100ms）、進行速度を 0.35 倍速までさらに落とした。
+        // 各水準に「滞在時間」を作ることが要点。まだ速ければ進行速度の倍率が単独の調整ノブ。
+        var PATTERN_DEPTH = {
+          // 弱い系：回し続ける谷は 18〜20%（始動電圧を安全に超え、重い震えとして感じられる水準）
+          jirashi:  { lo: 0.27, hi: 0.55, floor: 3 },
+          kiss:     { lo: 0.19, hi: 0.45, floor: 3 },
+          soine:    { lo: 0.16, hi: 0.30, floor: 3 },
+          nyuju:    { lo: 0.38, hi: 0.65, floor: 3 },
+          massage:  { lo: 0.25, hi: 0.80, floor: 3 },
+          slowsex:  { lo: 0.25, hi: 1.00, floor: 3 },
+          random:   { lo: 0.15, hi: 1.00, floor: 3 },
+          anal:     { lo: 0.30, hi: 1.00, floor: 3 },
+          wave:     { lo: 0.00, hi: 1.00, floor: 3 },
+          // 中間系：回し続ける谷は 20〜22%
+          stroke:   { lo: 0.35, hi: 1.00, floor: 3 },
+          fella:    { lo: 0.23, hi: 0.97, floor: 3 },
+          inside:   { lo: 0.30, hi: 1.00, floor: 3 },
+          seijoui:  { lo: 0.45, hi: 1.00, floor: 3 },
+          sumata:   { lo: 0.45, hi: 0.86, floor: 3 },
+          bothhands:{ lo: 0.35, hi: 1.00, floor: 3 },
+          paizuri:  { lo: 0.30, hi: 1.00, floor: 3 },
+          stairs:   { lo: 0.20, hi: 1.00, floor: 3 },
+          heartbeat:{ lo: 0.12, hi: 1.00, floor: 3 },
+          tease:    { lo: 0.25, hi: 1.00, floor: 3 },
+          // 強い系：頂点は従来通り、打撃間の谷は 25〜30% を維持
+          kouhai:   { lo: 0.55, hi: 1.00, floor: 3 },
+          riding:   { lo: 0.45, hi: 1.00, floor: 3 },
+          oiuchi:   { lo: 0.78, hi: 1.00, floor: 3 },
+          vacuum:   { lo: 0.55, hi: 1.00, floor: 3 },
+          rotor:    { lo: 0.54, hi: 0.86, floor: 3 },
+          finale:   { lo: 0.30, hi: 1.00, floor: 3 },
+          // 第4弾（2026-12-01）：遅い変化・滞在時間・深い谷の思想で追加した8種。フロアは現行仕様どおり全て3
+          swell:    { lo: 0.00, hi: 1.00, floor: 3 },
+          drift:    { lo: 0.08, hi: 0.92, floor: 3 },
+          breath:   { lo: 0.12, hi: 0.95, floor: 3 },
+          hills:    { lo: 0.00, hi: 1.00, floor: 3 },
+          edging:   { lo: 0.05, hi: 1.00, floor: 3 },
+          interval: { lo: 0.05, hi: 0.90, floor: 3 },
+          afterglow:{ lo: 0.00, hi: 1.00, floor: 3 },
+          hrvbeat:  { lo: 0.12, hi: 1.00, floor: 3 }
+        };
+        // 0% が許されるのは「止めること自体が演出」のパターンだけ（パルスのオフ、寸止めの止まり際、
+        // 花火のポーズとバースト間、絶頂パルスの発射間、気まぐれのポーズ）。
+        // 波のように滑らかに0へ触れるだけの波形は、0ではなくフロアへ着地させる。
+        var INTENTIONAL_ZERO = { pulse: true, tease: true, fireworks: true, climaxpulse: true, random: true, edging: true, interval: true };
+        // 新規6種＋第3弾2種は出力%空間で直接設計する：補正なしで設計値そのまま返す
+        var DIRECT_PATTERNS = { jump: true, fireworks: true, quake: true, climaxpulse: true, heartsync: true, tide: true, chacha: true, turbo: true };
+        // 知覚補正＋フロア：波形を 谷(lo)〜頂点(hi) の区間で正規化し、
+        // 出力 = フロア + (ピーク − フロア) × (正規化波形値)^0.65 で返す。
+        function deepenPattern(name, raw, base) {
+          if (base <= 0) return raw;
+          if (name === "constant") return raw;
+          if (DIRECT_PATTERNS[name]) return raw;
+          var cfg = PATTERN_DEPTH[name];
+          if (raw <= 0) {
+            if (INTENTIONAL_ZERO[name] || !cfg) return 0;
+            return Math.min(cfg.floor, cfg.hi * base * 0.6);
+          }
+          if (!cfg) {
+            // フロア定義のない波形（pulse／peak 等）は 0〜ピークで 0.65乗補正のみ
+            var w0 = clamp01(raw / base);
+            return base * Math.pow(w0, 0.65);
+          }
+          var valley = cfg.lo * base;
+          var peak = cfg.hi * base;
+          if (peak - valley < 1) return base * Math.pow(clamp01(raw / base), 0.65);
+          var fl = Math.min(cfg.floor, peak * 0.6); // フロアは絶対%。頂点より必ず低く保つ
+          var w = clamp01((raw - valley) / (peak - valley));
+          var out = fl + (peak - fl) * Math.pow(w, 0.65);
+          return Math.max(0, Math.min(out, base));
+        }
+
+        // ---- 持続系マクロ変調：周期40000msの遅いうねり ----
+        // deepen 適用後の出力へ （ピーク絶対% − フロア絶対%）× 0.15 × sin(2πt/40000) を加え、
+        // フロア絶対%〜base の範囲にクランプする。通常経路・おまかせ経路の両方で効く共通処理。
+        var SUSTAIN_SWELL = { inside: true, anal: true, vacuum: true, nyuju: true, sumata: true, soine: true, kiss: true, massage: true, rotor: true, paizuri: true };
+        function applySustainSwell(name, out, base, t) {
+          if (!SUSTAIN_SWELL[name]) return out;
+          var cfg = PATTERN_DEPTH[name];
+          if (!cfg || base <= 0) return out;
+          var peak = cfg.hi * base;
+          var fl = Math.min(cfg.floor, peak * 0.6);
+          var swell = (peak - fl) * 0.15 * Math.sin(2 * Math.PI * t / 40000);
+          return Math.max(fl, Math.min(out + swell, base));
+        }
+
+        // ---- 再始動キック（意図的な停止からの再開専用） ----
+        // 0% から再開する瞬間だけ、約140ms の間 目標×1.4（最低でも40%程度、安全上限まで）
+        // に持ち上げてから目標へ落とす。対象は停止が演出のパターンだけ：
+        // パルス（オン・オフ）と寸止め（止まり際）、花火（ポーズ・バースト間からの再開）、
+        // 絶頂パルス（発射間からの再開）、気まぐれ（ポーズ明けの再開）。
+        // 滑らかに0へ触れるだけの波（波・添い寝風等）には付けない。
+        var KICK_PATTERNS = { pulse: true, tease: true, fireworks: true, climaxpulse: true, random: true, edging: true, interval: true };
+        // パターン別のキック閾値（target/base がこの値以上の再開時のみキックする）
+        var KICK_THRESHOLD = { climaxpulse: 0.5 };
+        var kickPrevZero = false;
+        var kickUntil = 0;
+        function applyKick(name, target, now, base) {
+          if (!KICK_PATTERNS[name]) { kickPrevZero = false; kickUntil = 0; return target; }
+          if (target <= 0) { kickPrevZero = true; kickUntil = 0; return 0; }
+          if (kickPrevZero) {
+            kickPrevZero = false;
+            if (KICK_THRESHOLD[name] !== undefined && (base === undefined || base <= 0 || target / base < KICK_THRESHOLD[name])) {
+              kickUntil = 0;
+              return target;
+            }
+            kickUntil = now + 140;
+          }
+          if (now < kickUntil) {
+            var cap = effectiveCap();
+            var kickVal = Math.max(target * 1.4, Math.min(40, cap));
+            return Math.min(Math.max(target, kickVal), cap);
+          }
+          return target;
+        }
+
+        // ---- パターンの目標値（0..base） ----
+        function patternTarget(now) {
+          var base = Math.min(parseInt(slider.value, 10) || 0, effectiveCap());
+          if (!activePattern) return base;
+          var t = (now - patternStart) * 0.35; // v4改訂2 2026-12-01: 波形の進行を0.35倍速に（モーターが数値に追いつけるよう、さらに遅く）
+          if (activePattern === "omakase") {
+            // おまかせ（第2弾）：区間長は6〜14秒の不規則（決定的ハッシュ）。
+            // 約3回切り替えるごとに、次の区間の前に2秒の谷ポーズ（フロア約20%への
+            // ポーズ。0%ではない）を挟む。巡回リスト（OMAKASE_LIST）は従来通り。
+            var cursorK = 0;
+            var kK = 0;
+            while (true) {
+              var lenK = 6000 + Math.floor(hash01(kK * 3 + 21) * 8000);
+              if (t < cursorK + lenK) {
+                var pick = OMAKASE_LIST[Math.floor(hash01(kK + 100) * OMAKASE_LIST.length)];
+                var segT = t - cursorK;
+                var om = deepenPattern(pick, shapeFor(pick, segT, base), base);
+                om = applySustainSwell(pick, om, base, segT);
+                return applyKick(pick, om, now, base);
+              }
+              cursorK += lenK;
+              if ((kK + 1) % 3 === 0) {
+                if (t < cursorK + 2000) return Math.min(20, base);
+                cursorK += 2000;
+              }
+              kK++;
+            }
+          }
+          var tgt = deepenPattern(activePattern, shapeFor(activePattern, t, base), base);
+          tgt = applySustainSwell(activePattern, tgt, base, t);
+          return applyKick(activePattern, tgt, now, base);
+        }
+
+        // ---- タイマー運転 ----
+        function renderTimer() {
+          if (timerMinutes === 0) {
+            timerStatus.textContent = "タイマーは未設定です";
+            return;
+          }
+          if (timerEndsAt === null) {
+            timerStatus.textContent = "タイマー " + timerMinutes + "分：運転が始まるとカウントダウンします";
+            return;
+          }
+          var remain = Math.max(0, timerEndsAt - Date.now());
+          var sec = Math.ceil(remain / 1000);
+          var m = Math.floor(sec / 60);
+          var s = sec % 60;
+          timerStatus.textContent = "タイマー残り " + m + ":" + (s < 10 ? "0" : "") + s + "（終わると自動で止まります）";
+        }
+        function clearTimerSelection() {
+          timerMinutes = 0;
+          timerEndsAt = null;
+          var tms = timerGroup.querySelectorAll("button");
+          for (var i = 0; i < tms.length; i++) {
+            tms[i].classList.toggle("selected", tms[i].getAttribute("data-timer") === "0");
+          }
+          renderTimer();
+        }
+        function checkTimer(now) {
+          if (timerMinutes <= 0) return;
+          // 運転中（パターン実行中 or スライダー>0）になったらカウントダウン開始
+          if (timerEndsAt === null && (activePattern || (parseInt(slider.value, 10) || 0) > 0)) {
+            timerEndsAt = now + timerMinutes * 60000;
+          }
+          if (timerEndsAt !== null && now >= timerEndsAt) {
+            var mins = timerMinutes;
+            clearTimerSelection();
+            fullStop();
+            setStatus("タイマー（" + mins + "分）が終わったので、自動で全部止めました", "on");
+            return;
+          }
+          renderTimer();
+        }
+
+        // ---- ランプ＋送信ループ（100ms） ----
+        function tick() {
+          if (!controlsEnabled()) return;
+          checkCourse(Date.now());
+          if (!controlsEnabled()) return;
+          checkTimer(Date.now());
+          var desired = patternTarget(Date.now());
+          desired = Math.max(0, Math.min(desired, effectiveCap()));
+          var diff = desired - currentOutput;
+          var maxStep = ecoMode ? 2 : 4; // 100msあたりの最大変化量（v4改訂2 2026-12-01: さらに緩やかに。省電力時はより緩やか）
+          if (Math.abs(diff) <= maxStep) {
+            currentOutput = desired;
+          } else {
+            currentOutput += diff > 0 ? maxStep : -maxStep;
+          }
+          var v01 = currentOutput / 100;
+          // パターン実行中は毎tick送る。それ以外は値が変わった時だけ送る。
+          if (activePattern || Math.abs(v01 - lastSent) >= 0.005) {
+            sendScalar(v01);
+          }
+          renderOutput();
+        }
+        function startTick() {
+          if (tickTimer === null) tickTimer = setInterval(tick, 100);
+        }
+        function stopTick() {
+          if (tickTimer !== null) { clearInterval(tickTimer); tickTimer = null; }
+        }
+
+        function stopPattern() {
+          activePattern = null;
+          kickPrevZero = false;
+          kickUntil = 0;
+          var pats = patternGroup.querySelectorAll("button");
+          for (var i = 0; i < pats.length; i++) pats[i].classList.remove("selected");
+        }
+
+        function fullStop() {
+          clearCourse();
+          stopPattern();
+          timerEndsAt = null; // 手動停止したらカウントダウンはリセット（設定自体は残す）
+          renderTimer();
+          slider.value = "0";
+          currentOutput = 0;
+          sendScalar(0);
+          sendStopDevice();
+          sendStopAll();
+          lastSent = 0;
+          renderOutput();
+        }
+
+        // ---- 接続（Web Bluetooth） ----
+        function startKeepalive() {
+          stopKeepalive();
+          keepaliveTimer = setInterval(function () {
+            if (keepaliveEnabled && bleConnected && bleChar && lastSentByte >= 0) {
+              writeByte(lastSentByte, true);
+            }
+          }, 2000);
+        }
+        function stopKeepalive() {
+          if (keepaliveTimer !== null) { clearInterval(keepaliveTimer); keepaliveTimer = null; }
+        }
+
+        function connect() {
+          if (!navigator.bluetooth || typeof navigator.bluetooth.requestDevice !== "function") {
+            showError("このブラウザは Web Bluetooth に対応していません。Bluefy で開いてください。");
+            return;
+          }
+          if (bleConnecting) return;
+          bleConnecting = true;
+          lastError = "";
+          setStatus("機器を選んでいます…（一覧から J-TrueForm を選んでください）", "busy");
+          btnConnect.disabled = true;
+          var picked = null;
+          navigator.bluetooth.requestDevice({
+            filters: [{ namePrefix: "J-TrueForm" }],
+            optionalServices: [BLE_SERVICE_UUID]
+          }).then(function (device) {
+            picked = device;
+            bleDevice = device;
+            deviceName = device.name || "JoyHub TrueForm";
+            device.addEventListener("gattserverdisconnected", onBleDisconnected);
+            setStatus("接続しています…（" + deviceName + "）", "busy");
+            return device.gatt.connect();
+          }).then(function (server) {
+            return server.getPrimaryService(BLE_SERVICE_UUID);
+          }).then(function (service) {
+            return service.getCharacteristic(BLE_CHAR_UUID);
+          }).then(function (ch) {
+            bleChar = ch;
+            bleConnected = true;
+            bleConnecting = false;
+            lastSentByte = -1;
+            pendingByte = null;
+            writeFailStreak = 0;
+            writeErrorShown = false;
+            btnConnect.disabled = false;
+            btnConnect.textContent = "切断";
+            btnConnect.classList.add("connected");
+            setStatus("接続中：" + deviceName + "（振動の操作ができます）", "on");
+            // 接続直後は停止パケットを送って安全側に倒す
+            writeStopPacket();
+            startTick();
+            startKeepalive();
+            refreshControls();
+            renderOutput();
+          }).catch(function (err) {
+            bleConnecting = false;
+            btnConnect.disabled = false;
+            if (picked && picked.gatt && picked.gatt.connected) {
+              try { picked.gatt.disconnect(); } catch (e) { /* ignore */ }
+            }
+            if (bleDevice === picked) { bleDevice = null; bleChar = null; }
+            if (err && err.name === "NotFoundError") {
+              // 機器選択をキャンセルした場合はエラー扱いにしない
+              setStatus("機器が選ばれませんでした。TrueForm の電源を入れて、もう一度「接続」を押してください。", "");
+            } else {
+              showError("接続できませんでした" + (err && err.message ? "：" + err.message : "") + "。TrueForm の電源と、JOYHUB アプリが閉じているかを確認してください。");
+            }
+            refreshControls();
+          });
+        }
+
+        // GATT切断時（手動切断・圏外・電源オフ共通）の後片付け
+        function onBleDisconnected() {
+          bleConnected = false;
+          bleConnecting = false;
+          bleChar = null;
+          deviceName = "";
+          lastSentByte = -1;
+          pendingByte = null;
+          writeBusy = false;
+          clearCourse();
+          stopPattern();
+          timerEndsAt = null;
+          renderTimer();
+          stopTick();
+          stopKeepalive();
+          currentOutput = 0;
+          lastSent = -1;
+          slider.value = "0";
+          btnConnect.textContent = "接続";
+          btnConnect.classList.remove("connected");
+          btnConnect.disabled = false;
+          if (lastError) {
+            setStatus("切断されました（最後のエラー: " + lastError + "）", "err");
+          } else {
+            setStatus("切断されました。再接続するまで操作はできません。", "");
+          }
+          refreshControls();
+          renderOutput();
+        }
+
+        function disconnect() {
+          if (bleDevice) {
+            try { writeStopPacket(); } catch (e) { /* ignore */ }
+            var dev = bleDevice;
+            // 停止パケットの書き込みが飛ぶ猶予を持たせてから切る
+            setTimeout(function () {
+              try { if (dev.gatt && dev.gatt.connected) dev.gatt.disconnect(); } catch (e) { /* ignore */ }
+            }, 150);
+          }
+        }
+
+        btnConnect.addEventListener("click", function () {
+          if (bleConnected || bleConnecting) {
+            lastError = "";
+            disconnect();
+          } else {
+            lastError = "";
+            connect();
+          }
+        });
+
+        keepaliveToggle.addEventListener("change", function () {
+          keepaliveEnabled = !!keepaliveToggle.checked;
+        });
+
+        // ---- UI イベント ----
+        slider.addEventListener("input", function () {
+          // 手動操作したらパターンとコースは止める
+          if (activeCourse) clearCourse();
+          if (activePattern) stopPattern();
+          renderOutput();
+        });
+
+        capGroup.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button[data-cap]");
+          if (!btn || btn.disabled) return;
+          capValue = parseInt(btn.getAttribute("data-cap"), 10) || 100;
+          var caps = capGroup.querySelectorAll("button");
+          for (var i = 0; i < caps.length; i++) caps[i].classList.remove("selected");
+          btn.classList.add("selected");
+          renderOutput();
+        });
+
+        timerGroup.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button[data-timer]");
+          if (!btn || btn.disabled) return;
+          timerMinutes = parseInt(btn.getAttribute("data-timer"), 10) || 0;
+          timerEndsAt = null; // 設定し直したらカウントダウンはリセット
+          var tms = timerGroup.querySelectorAll("button");
+          for (var i = 0; i < tms.length; i++) tms[i].classList.remove("selected");
+          btn.classList.add("selected");
+          renderTimer();
+        });
+
+        btnEco.addEventListener("click", function () {
+          if (btnEco.disabled) return;
+          ecoMode = !ecoMode;
+          btnEco.classList.toggle("selected", ecoMode);
+          btnEco.textContent = ecoMode ? "省電力モード：オン" : "省電力モード：オフ";
+          renderOutput();
+        });
+
+        patternGroup.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button[data-pattern]");
+          if (!btn || btn.disabled) return;
+          // 手動でパターンを選んだらコースは解除する
+          if (activeCourse) clearCourse();
+          var p = btn.getAttribute("data-pattern");
+          if (activePattern === p) {
+            // 同じボタンをもう一度押したら止める
+            stopPattern();
+            renderOutput();
+            return;
+          }
+          stopPattern();
+          // スライダーが 0 のままだと何も起きないので、目安として 60% に置く（上限で頭打ち）
+          if ((parseInt(slider.value, 10) || 0) === 0) {
+            slider.value = "60";
+          }
+          activePattern = p;
+          patternStart = Date.now();
+          btn.classList.add("selected");
+          renderOutput();
+        });
+
+        courseGroup.addEventListener("click", function (ev) {
+          var btn = ev.target.closest("button[data-course]");
+          if (!btn || btn.disabled) return;
+          var key = btn.getAttribute("data-course");
+          if (!COURSES[key]) return;
+          if (activeCourse === key) {
+            // 同じコースをもう一度押したらコースを解除する（パターンは継続）
+            clearCourse();
+            renderOutput();
+            return;
+          }
+          stopPattern();
+          if ((parseInt(slider.value, 10) || 0) === 0) slider.value = "60";
+          activeCourse = key;
+          courseStepIndex = 0;
+          courseStepStart = Date.now();
+          var first = COURSES[key].steps[0];
+          activePattern = first.pattern;
+          patternStart = Date.now();
+          var crs = courseGroup.querySelectorAll("button");
+          for (var i = 0; i < crs.length; i++) crs[i].classList.remove("selected");
+          btn.classList.add("selected");
+          var pats = patternGroup.querySelectorAll("button");
+          for (var j = 0; j < pats.length; j++) {
+            pats[j].classList.toggle("selected", pats[j].getAttribute("data-pattern") === first.pattern);
+          }
+          renderCourse();
+          renderOutput();
+        });
+
+        btnStop.addEventListener("click", function () {
+          fullStop();
+          setStatus(deviceName ? "全部止めました（接続中：" + deviceName + "）" : "全部止めました", "on");
+        });
+
+        window.addEventListener("beforeunload", function () {
+          if (bleConnected) {
+            try { writeStopPacket(); } catch (e) { /* ignore */ }
+          }
+        });
+
+        // ページが隠れたら、止め忘れ防止のため停止パケットを送って切断する
+        document.addEventListener("visibilitychange", function () {
+          if (document.hidden && bleConnected) {
+            lastError = "";
+            disconnect();
+          }
+        });
+        // ページを離れる時も、可能なら停止パケットを試す
+        window.addEventListener("pagehide", function () {
+          if (bleConnected) {
+            try { writeStopPacket(); } catch (e) { /* ignore */ }
+          }
+        });
+
+        refreshControls();
+        renderOutput();
+        renderTimer();
+        renderCourse();
+      })();
+    </script>
+  </body>
+</html>
